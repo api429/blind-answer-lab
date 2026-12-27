@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Blind Answer Lab · API429</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#1c2143;--muted:#626882;--line:#dadcef;--blue:#5040cc;--pale:#f3f2ff}
+body{margin:0;background:#f7f8fc;color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header,main{max-width:1080px;margin:auto;padding:0 24px}
+header,nav,.row,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{padding-block:22px;justify-content:space-between;border-bottom:1px solid var(--line)}
+b{font-size:19px;letter-spacing:-.6px}
+.logo{display:inline-grid;place-items:center;background:var(--blue);color:white;border-radius:11px;width:36px;height:36px;margin-right:10px;letter-spacing:-2px}
+button,.button{font:inherit;font-size:14px;font-weight:600;cursor:pointer;border:1px solid var(--line);background:white;color:var(--ink);padding:10px 17px;border-radius:10px}
+button:hover,.button:hover{color:var(--blue);border-color:var(--blue)}
+.primary{background:var(--blue);color:white;border-color:var(--blue)}
+.primary:hover{background:#3526a0;color:white}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #ff9351;outline-offset:3px}
+main{padding-block:38px}
+small,.tag{color:var(--muted);font-size:13px}
+.tag{letter-spacing:1.4px;font-weight:700;text-transform:uppercase;color:var(--blue)}
+progress{height:7px;flex:1;min-width:60px;accent-color:var(--blue);border:none}
+h1,h2{line-height:1.2;letter-spacing:-.035em;margin:0}
+h1{font-size:clamp(27px,3.2vw,38px);max-width:960px;margin:26px 0 32px;white-space:pre-wrap}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+article{padding:26px;background:white;border:1px solid var(--line);border-radius:18px;display:flex;flex-direction:column;min-width:0;box-shadow:0 4px 12px #24244805}
+article .tag{background:var(--pale);padding:6px 12px;border-radius:8px;align-self:flex-start}
+article:nth-child(2) .tag{background:#dcf6ee;color:#12634e}
+article p{font-size:18px;line-height:1.65;flex:1;white-space:pre-wrap;margin:20px 0 30px}
+h1,p,td,h2{overflow-wrap:anywhere}
+article button{width:100%;background:#f9f9fe}
+footer{justify-content:center;margin-top:18px}
+.note{font-size:14px;color:var(--muted);text-align:center;margin:24px auto}
+table{width:100%;text-align:left;table-layout:fixed;margin-top:24px;border-collapse:collapse}
+td,th{border-bottom:1px solid var(--line);padding:9px 4px}
+dialog{color:var(--ink);border:0;border-radius:18px;padding:28px;width:min(520px,94vw)}
+dialog::backdrop{background:#10133377}
+textarea,input{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px}
+textarea{min-height:10em;resize:vertical;font:14px/1.5 monospace}
+[role=alert]{color:#9b3312}
+label{display:block;margin:14px 0 4px;font-size:14px}
+[hidden]{display:none}
+@media(max-width:650px){.grid{grid-template-columns:1fr;gap:12px}header,main{padding:16px}article{padding:16px}article p{margin:12px 0 16px;font-size:16px}button{padding:9px 12px}nav{gap:6px}}
+</style>
+<header><b><span class="logo">A/B</span>Blind Answer Lab</b>
+<nav><button id="reset">Load demo</button><button id="load" class="primary">Compare my answers</button></nav></header>
+<main>
+<section id="round">
+<div class="row"><span class="tag" id="badge"></span><progress id="bar" aria-label="Cases completed"></progress><small id="counter"></small></div>
+<h1 id="prompt" tabindex="-1" aria-live="polite"></h1>
+<div class="grid">
+<article><span class="tag">Answer A</span><p id="a"></p><button id="left">Choose A</button></article>
+<article><span class="tag">Answer B</span><p id="b"></p><button id="right">Choose B</button></article>
+</div>
+<footer><button id="undo">Undo</button><button id="tie">Equal quality</button><button id="skip">Skip</button></footer>
+<p class="note">Choose the better response. Sides shuffle for each question. Names appear after the final vote.</p>
+</section>
+<section id="results" hidden>
+<span class="tag">Round complete</span><h1 tabindex="-1" id="headline"></h1>
+<div id="scores" class="grid"></div><p class="note" id="totals"></p>
+<footer><button id="export" class="primary">Save results · JSON</button><button id="again">Shuffle &amp; retry</button></footer>
+<table><thead><tr><th>Case</th><th>Answer A</th><th>Answer B</th><th>Decision</th></tr></thead><tbody id="rows"></tbody></table>
+</section>
+<p class="note">API429 · Runs on this device. No uploads. Closing this page clears the round.</p>
+</main>
+<dialog id="modal" aria-labelledby="title">
+<h2 id="title">Compare my answers</h2>
+<p>Use two model names and one or more answer pairs in that order. Loading a set replaces this round.</p>
+<label for="file">Open a JSON file (up to 2 MiB)</label>
+<input type="file" id="file" accept=".json,application/json">
+<label for="data">Or edit this example</label>
+<textarea id="data" spellcheck="false" autocomplete="off"></textarea>
+<p id="error" role="alert"></p>
+<div class="row"><button id="cancel">Cancel</button><button id="go" class="primary">Start round</button></div>
+</dialog>
+<script src="logic.js"></script>
+<script id="demo" type="application/json">
+{
+  "models": ["Birch", "Cedar"],
+  "cases": [
+    {"prompt":"Explain a solar eclipse in one sentence to a curious eight-year-old.","answers":["A solar eclipse happens when the Moon slips between us and the Sun and casts a shadow on part of Earth.","When the Moon gets in front of the Sun, it can hide part or all of the Sun from where you're standing."]},
+    {"prompt":"A train departs at 00:20 on Friday. I need 45 minutes to reach the station. When should I leave?","answers":["Leave by 23:35 on Thursday. That gets you there exactly at departure, so allow extra time for boarding.","Friday at 23:35. Subtract 45 minutes from your departure time."]},
+    {"prompt":"Translate 'I miss our long walks' into conversational Russian.","answers":["Я пропускаю наши долгие прогулки.","Скучаю по нашим долгим прогулкам."]},
+    {"prompt":"Give the next two numbers in 2, 3, 5, 8, 13. Return only the numbers separated by a comma.","answers":["21,34","The next two numbers are 21 and 34."]},
+    {"prompt":"Suggest a short, concrete subject line for an email moving a design review to Tuesday.","answers":["Design review moved to Tuesday","New date for our design review"]}
+  ]
+}
+</script>
+<script>
+const el = id => document.getElementById(id)
+const text = (id,value) => { el(id).textContent = value }
+const demo = JSON.parse(el('demo').textContent)
+let input, run, result
+function begin(set){
+  run = start(set)
+  input = set
+  result = null
+  el('rows').replaceChildren()
+  el('scores').replaceChildren()
+  el('round').hidden = false
+  el('results').hidden = true
+  show()
+}
+function show(){
+  const i = run.votes.length
+  const row = run.rows[i]
+  if(!row) return reveal()
+  text('badge', input === demo ? 'Demo · synthetic' : 'Blind round')
+  text('counter','Case ' + (i+1) + ' of ' + run.rows.length)
+  el('bar').max = run.rows.length
+  el('bar').value = i
+  text('prompt',row.prompt)
+  text('a',row.answers[row.left])
+  text('b',row.answers[1-row.left])
+  el('undo').disabled = !i
+}
+function reveal(){
+  result = report(run)
+  el('round').hidden = true
+  el('results').hidden = false
+  const [a,b] = result.wins
+  text('headline',a+b === 0 ? 'No decisive votes' : a === b ? 'Even on wins' : result.models[Number(b>a)] + ' leads this round')
+  result.models.forEach((model,i) => {
+    const box=document.createElement('article')
+    const h=document.createElement('h2'), p=document.createElement('p')
+    h.textContent=model
+    p.textContent=result.wins[i] + (result.wins[i] === 1 ? ' win' : ' wins')
+    box.append(h,p)
+    el('scores').append(box)
+  })
+  text('totals', 'Ties · ' + result.ties + '     /     Skipped · ' + result.skipped + '     /     Decisive · ' + (a+b))
+  for(const c of result.cases){
+    const row=el('rows').insertRow()
+    for(const v of [c.number,result.models[c.leftModel],result.models[1-c.leftModel],
+      typeof c.decision === 'number' ? result.models[c.decision] : c.decision]) row.insertCell().textContent=v
+  }
+  el('headline').focus()
+}
+for (const id of ['left','right','tie','skip']) el(id).onclick = e => {
+  if (result || e.detail > 1) return
+  vote(run,id)
+  show()
+  if (!result) el('prompt').focus({preventScroll:true})
+  window.scrollTo(0,0)
+}
+el('undo').onclick = () => {run.votes.pop();show()}
+el('again').onclick = () => {begin(input);window.scrollTo(0,0)}
+el('reset').onclick = () => {
+  if (!run.votes.length || confirm('Replace this round with the demo?')) begin(demo)
+}
+el('export').onclick = () => {
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}))
+  a.download='votes.local.json'
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+el('load').onclick = () => {
+  el('file').value=''
+  el('data').value=JSON.stringify({models:['Baseline','Revision'],cases:[{prompt:'2 + 2?',answers:['4','Four.']}]},null,2)
+  text('error','')
+  el('modal').showModal()
+}
+const limit = 2*1024*1024
+el('file').onchange = async () => {
+  const file=el('file').files[0]
+  if(!file)return
+  el('go').disabled=true
+  text('error','')
+  el('data').value=''
+  try{
+    if(file.size>limit) throw Error()
+    const content=await file.text()
+    if(file===el('file').files[0]) el('data').value=content
+  } catch { text('error','Choose a readable JSON file up to 2 MiB.') }
+  finally{el('go').disabled=false}
+}
+el('cancel').onclick = () => el('modal').close()
+el('modal').onclose = () => {el('data').value=''; el('file').value=''}
+el('go').onclick = () => {
+  try{
+    if(new Blob([el('data').value]).size>limit) throw Error('Use up to 2 MiB.')
+    begin(JSON.parse(el('data').value))
+    el('modal').close()
+    window.scrollTo(0,0)
+  }catch(e){text('error',e instanceof SyntaxError?'Check the JSON syntax and try again.':e.message)}
+}
+begin(demo)
+</script>
+</html>
